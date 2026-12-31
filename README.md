@@ -2,97 +2,92 @@
 
 > **Platform:** Android & Web (Flutter)  
 > **Package ID:** `com.example.plantsafepet`  
-> **Latest Release:** `v1.0.0`  
-> **Status:** Core features implemented & committed
+> **Latest Release:** `v1.0.0` — `apk/PlantSafePet.apk` (50.5 MB)  
+> **Status:** Completed & Release APK Built
 
 ---
 
-## Description
+## Name of the App
 
-**PlantSafePet** is a Flutter application that helps pet owners quickly check whether common indoor and outdoor plants are safe for **dogs**, **cats**, and **birds**. It combines an offline curated database of 42 plants with optional **Pl@ntNet v2** photo identification, independent per-species toxicity records (where unknown is never assumed safe), persistent favourites and scan history, and an emergency ingestion guide that advises contacting a veterinarian promptly.
-
----
-
-## Key Features
-
-- **Responsive Home Dashboard:** Nature-inspired Material 3 green-and-white UI (`AppTheme.light` / `AppTheme.dark`) with quick actions for **Scan Plant**, **Search Plant**, and **Emergency**, plus verified pet-safe picks.
-- **Pet Preference Persistence:** Select **Dog**, **Cat**, or **Bird** once; preference is saved locally with `shared_preferences` and applied across the app.
-- **Offline Plant Database (42 Plants):** Common names, scientific names, aliases, descriptions, and per-species toxicity profiles (`safe`, `caution`, `toxic`, `deadly`).
-- **Separate Species Toxicity Records & Checker:** Independent lookup for dogs, cats, and birds with dangerous parts, toxic compounds, symptoms, warnings, and authoritative references (ASPCA, Merck Veterinary Manual, AAV). Missing data explicitly returns **`unknown`**.
-- **Plant Search & Detail Screen:** Partial, case-insensitive, relevance-ranked search with thumbnails, loading/empty/error states, and a full `PlantDetailScreen`.
-- **Camera & Image Upload:** Runtime camera permission handling, live preview, capture/retake, and gallery upload with format (`jpg`, `jpeg`, `png`, `webp`) and size (≤ 5 MB) validation.
-- **Pl@ntNet v2 API Integration:** Real plant identification with top-3 species predictions, confidence bars, uncertain match warnings (< 40%), and strict error handling (never generates fake results).
-- **Emergency Guide & Safety Education:** Immediate ingestion safety steps, explicit "do not use unverified home remedies" warning, veterinary hotlines, and species-specific risk education.
-- **Scan History & Favourites:** Local persistent storage for previous scans and favourite plants.
-- **Settings:** Default pet preference, theme mode (`System` / `Light` / `Dark`), and local data management (clear history / favourites).
+**PlantSafePet** — A pet-safe plant identification and toxicity checker for **dogs**, **cats**, and **birds**.
 
 ---
 
-## Setup & API Configuration
+## Parameter
 
-### Prerequisites
-- Flutter SDK (latest stable, Dart `^3.14.3`)
-- Android Studio / Android SDK & JDK (for Android builds)
-- Git
+| Parameter | Details |
+|---|---|
+| **Framework & Language** | Flutter (Dart `^3.14.3`) |
+| **Target Platforms** | Android (APK release built) & Web (responsive `NavigationRail` / `NavigationBar`) |
+| **Supported Pets** | Dogs, Cats, and Birds (independent species evaluation) |
+| **Offline Plant Database** | 42 curated common indoor and outdoor plants |
+| **External API** | Pl@ntNet v2 Identification API (`PLANTNET_API_KEY` via `--dart-define`) |
+| **Local Storage** | `shared_preferences` (pet preference, favourites, scan history) |
+| **UI Design System** | Material 3 green-and-white nature-inspired theme (Light, Dark, System) |
+| **Upload Validation** | JPG, JPEG, PNG, WEBP; max file size **5 MB** |
+| **Safety Policy** | Unknown/unverified plants are **never** assumed safe; no unverified home remedies |
 
-### 1. Install Dependencies
+---
+
+## Sequence of Coding
+
+1. **Project Inspection & Configuration:** Audited the template structure, renamed/configured the app as `PlantSafePet` (`com.example.plantsafepet`), and updated Android/Web manifests.
+2. **Design System & Reusable Components:** Built `AppColors`, `AppTokens`, `AppTheme` (light/dark), `AppCard`, `AppPrimaryButton`, `AppSecondaryButton`, `SectionHeader`, `StatusBadge`, and `EmptyState`.
+3. **Responsive Home & Navigation:** Created `DashboardScreen`, `ScanPlantScreen`, `SearchPlantScreen`, and `EmergencyScreen`, then upgraded the shell to a responsive `NavigationRail` (web/wide) and `NavigationBar` (mobile).
+4. **Validated Data Models:** Defined `PetType`, `Pet`, `Symptom`, `SymptomSeverity`, `ToxicityLevel`, `ToxicityProfile`, `Plant`, and `ScanHistoryEntry`.
+5. **Offline Plant Database:** Added 42 indoor/outdoor plants with common names, scientific names, aliases, descriptions, and per-species toxicity profiles.
+6. **Independent Species Toxicity Records:** Added separate dog, cat, and bird records (`ToxicityStatus.unknown` fallback), `ToxicityChecker`, and `ToxicityReportCard`.
+7. **Persistent Pet Preference:** Added `PetPreferenceProvider` and `PetSelector` to save and apply the active pet across the app.
+8. **Search & Detail View:** Implemented relevance-ranked, partial, case-insensitive search with thumbnails, loading/empty/error states, and `PlantDetailScreen`.
+9. **Camera & Gallery Upload:** Integrated `camera` + `permission_handler` (live preview, capture, retake) and `image_picker` with format/size validation.
+10. **Pl@ntNet v2 API Integration:** Connected genuine plant identification using `--dart-define=PLANTNET_API_KEY` with confidence bars, uncertain-match warning (< 40%), and retryable error handling.
+11. **Emergency Guide, Recommendations, History, Favourites & Settings:** Added `EmergencyScreen`, `SafeRecommendationsSection`, `ScanHistoryService` / `HistoryScreen`, `FavoritesProvider` / `FavoritesScreen`, `GuideScreen`, and `SettingsScreen`.
+12. **Testing, Build & Documentation:** Added unit/integration tests, restored Android v2 scaffolding & `main.dart`, fixed the `camera_android_camerax` Gradle dependency, built `apk/PlantSafePet.apk`, and updated `README.md`.
+
+---
+
+## Technical Aspects
+
+- **Architecture:** Modular `lib/` layout separating `models/`, `data/`, `services/`, `providers/`, `screens/`, `theme/`, and `widgets/`.
+- **State Management:** Lightweight `ChangeNotifier` providers (`PetPreferenceProvider`, `FavoritesProvider`) bound with `ListenableBuilder`.
+- **API Security:** No API keys are hardcoded or committed. Pass `PLANTNET_API_KEY` at build/run time using `--dart-define=PLANTNET_API_KEY=YOUR_KEY`.
+- **Error Handling & Safety Guarantees:** Explicit typed results (`ImageUploadResult`, `PlantIdentificationResult`) with zero fake/fallback identification results and explicit `ToxicityStatus.unknown` for missing records.
+- **Android Build:** Release APK (`50.5 MB`) compiled with tree-shaken Material icons (`99.5%` reduction) and `androidx.concurrent:concurrent-futures:1.2.0` compatibility fix for `camera_android_camerax`.
+- **Automated Tests:** Unit and widget tests covering the plant database, relevance-ranked search, toxicity checker, image upload validation, mocked Pl@ntNet API responses, and navigation flows.
+
+---
+
+## End User Aspects
+
+- **Simple Pet-First Workflow:** Choose **Dog**, **Cat**, or **Bird** once; every search, detail view, safe recommendation, and saved item adapts automatically.
+- **Instant Clarity:** Color-coded badges (`Safe`, `Caution`, `Toxic`, `Deadly`, `Unknown`) and clear warning banners make critical safety information readable at a glance.
+- **Offline Reliability:** All 42 plant profiles, toxicity records, search, pet-safe picks, emergency steps, scan history, and favourites work offline.
+- **Actionable Emergency Support:** Clear immediate steps, warning symptoms, trusted veterinary hotlines (ASPCA, Pet Poison Helpline, Merck Veterinary Manual), and an explicit warning against unverified home remedies.
+- **Accessible & Responsive UI:** Clean nature-inspired green-and-white design with System/Light/Dark theme support on both Android phones and desktop/mobile web browsers.
+
+---
+
+## Outcomes
+
+- **Working Native Android APK:** Successfully built `apk/PlantSafePet.apk` (`50.5 MB` / `52,904,525` bytes).
+- **Live Web App:** Runs cleanly on `http://localhost:8080` with responsive `NavigationRail` / `NavigationBar` layouts.
+- **Complete Feature Set:** Delivers all planned screens, 42-plant offline database, independent species toxicity checks, camera/upload scanner, Pl@ntNet v2 API integration, persistent history/favourites/preferences, safety education, and settings.
+- **Version Control:** All source code, tests, Android v2 scaffolding, build fixes, and documentation are committed and pushed to `origin/main` (`https://github.com/demo-socs/25BCS006.git`).
+
+---
+
+## Setup & Run
+
 ```bash
 cd Source-Code
 flutter pub get
-```
 
-### 2. Configure the Pl@ntNet API Key (Environment Variable)
-No API keys are hardcoded or committed to the repository. Obtain a free API key from [my.plantnet.org](https://my.plantnet.org/) and pass it via `--dart-define`:
+# Run on Web
+flutter run -d web-server --web-hostname=localhost --web-port=8080 --dart-define=PLANTNET_API_KEY=YOUR_API_KEY
 
-```bash
-# Run on Android / emulator
-flutter run --dart-define=PLANTNET_API_KEY=YOUR_API_KEY
-
-# Run on Web (Chrome)
-flutter run -d chrome --web-port=8080 --dart-define=PLANTNET_API_KEY=YOUR_API_KEY
+# Run Tests
+flutter test
 
 # Build Release APK
 flutter build apk --release --dart-define=PLANTNET_API_KEY=YOUR_API_KEY
 ```
-
-Without `PLANTNET_API_KEY`, the camera/upload scanner explicitly reports an API configuration error and never fabricates results. All offline features (database, search, toxicity checker, safe picks, emergency guide, history, favourites, settings) work without an API key.
-
----
-
-## Testing & Build Commands
-
-```bash
-cd Source-Code
-flutter analyze
-flutter test
-flutter build apk --release --dart-define=PLANTNET_API_KEY=YOUR_API_KEY
-```
-
-### Test Suites Included
-- `test/widget_test.dart` — App shell renders PlantSafePet home and navigation
-- `test/app_navigation_test.dart` — Home → Search → Emergency navigation flow
-- `test/plant_database_test.dart` — 40+ plants, unique IDs, complete dog/cat/bird profiles
-- `test/plant_search_test.dart` — Partial, case-insensitive, scientific name & alias search
-- `test/toxicity_checker_test.dart` — Independent species checks and explicit `unknown` fallback
-- `test/image_upload_service_test.dart` — Format, empty file, and 5 MB size validation
-- `test/plant_identification_service_test.dart` — Mocked Pl@ntNet API error handling & parsing
-
----
-
-## Completion Report
-
-| Module | Status |
-|---|---|
-| Project configuration (`PlantSafePet`, `com.example.plantsafepet`) | Completed |
-| Nature-inspired Material 3 theme & reusable widgets | Completed |
-| Responsive Home, Scan, Search, Detail, Emergency, Guide, Saved, History, Settings | Completed |
-| Models (`Pet`, `Plant`, `ToxicityProfile`, `Symptom`, `ScanHistoryEntry`) | Completed |
-| 42-plant offline database & separate dog/cat/bird toxicity records | Completed |
-| Camera, gallery upload validation & Pl@ntNet v2 API integration | Completed |
-| Unit & navigation integration tests | Added |
-
-### Pending Configuration & Known Issues
-- **Pending API Key:** Supply a valid `PLANTNET_API_KEY` via `--dart-define` when testing live photo identification.
-- **Local Verification:** Run `flutter pub get && flutter analyze && flutter test` and `flutter build apk --release` in your local environment to verify the full suite and generate the release APK.
-- **Class Naming:** The root widget class in `lib/app.dart` is still named `RainWaterApp` (preserved for backwards compatibility with existing imports/tests); it can be renamed to `PlantSafePetApp` in a future cleanup.
-- **Untracked Setup Logs:** `setup/` contains local environment/keylogger files intentionally excluded from commits.
