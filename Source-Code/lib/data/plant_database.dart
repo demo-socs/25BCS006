@@ -535,15 +535,43 @@ final List<Plant> plantDatabase = List.unmodifiable([
   ),
 ]);
 
-/// Filters [plantDatabase] by common name, scientific name, or alias.
+/// Filters and ranks [plantDatabase] by common name, scientific name, or alias.
+/// Supports partial, case-insensitive queries ordered by relevance:
+/// exact match > starts-with match > substring match.
 List<Plant> searchPlants(String query) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return plantDatabase;
-  return plantDatabase.where((plant) {
-    if (plant.commonName.toLowerCase().contains(q)) return true;
-    if (plant.scientificName.toLowerCase().contains(q)) return true;
-    return plant.aliases.any((alias) => alias.toLowerCase().contains(q));
-  }).toList();
+
+  int scorePlant(Plant plant) {
+    final common = plant.commonName.toLowerCase();
+    final scientific = plant.scientificName.toLowerCase();
+    final aliases = plant.aliases.map((a) => a.toLowerCase()).toList();
+
+    if (common == q) return 0;
+    if (scientific == q) return 1;
+    if (aliases.any((a) => a == q)) return 2;
+    if (common.startsWith(q)) return 3;
+    if (scientific.startsWith(q)) return 4;
+    if (aliases.any((a) => a.startsWith(q))) return 5;
+    if (common.contains(q)) return 6;
+    if (scientific.contains(q)) return 7;
+    if (aliases.any((a) => a.contains(q))) return 8;
+    return -1;
+  }
+
+  final scored = <(Plant, int)>[];
+  for (final plant in plantDatabase) {
+    final score = scorePlant(plant);
+    if (score >= 0) {
+      scored.add((plant, score));
+    }
+  }
+  scored.sort((a, b) {
+    final cmp = a.$2.compareTo(b.$2);
+    if (cmp != 0) return cmp;
+    return a.$1.commonName.compareTo(b.$1.commonName);
+  });
+  return scored.map((entry) => entry.$1).toList();
 }
 
 /// Filters [plantDatabase] by [PetType] and [ToxicityLevel].
