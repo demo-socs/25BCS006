@@ -4,6 +4,7 @@ import '../models/pet_model.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/pet_selector.dart';
+import '../widgets/safe_recommendations_section.dart';
 import '../widgets/section_header.dart';
 import '../widgets/status_badge.dart';
 
@@ -185,6 +186,8 @@ class DashboardScreen extends StatelessWidget {
                       onTap: onEmergency,
                     ),
                   ],
+                  const SizedBox(height: AppTokens.spaceLg),
+                  SafeRecommendationsSection(selectedPet: selectedPet),
                   const SizedBox(height: AppTokens.spaceLg),
                   const SectionHeader(title: 'Safety Guide'),
                   const SizedBox(height: AppTokens.spaceSm),
