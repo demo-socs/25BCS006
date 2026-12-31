@@ -27,7 +27,9 @@ class PetToxicityRecord {
     required this.status,
     required this.summary,
     this.dangerousParts = const [],
+    this.toxicCompounds = const [],
     this.symptoms = const [],
+    this.warning,
     required this.reference,
   });
 
@@ -36,7 +38,9 @@ class PetToxicityRecord {
   final ToxicityStatus status;
   final String summary;
   final List<String> dangerousParts;
+  final List<String> toxicCompounds;
   final List<String> symptoms;
+  final String? warning;
   final String reference;
 
   /// Returns an explicit [ToxicityStatus.unknown] record instead of assuming safety.
@@ -50,7 +54,9 @@ class PetToxicityRecord {
       status: ToxicityStatus.unknown,
       summary: 'No verified ${petType.label.toLowerCase()} toxicity data on file. Do not assume this plant is safe.',
       dangerousParts: const ['Unknown — treat all parts with caution'],
+      toxicCompounds: const ['Unverified'],
       symptoms: const ['Unverified; monitor closely and contact a veterinarian if ingested'],
+      warning: 'Unverified plant: keep out of reach until confirmed safe by a veterinarian.',
       reference: 'Unverified — consult ASPCA Animal Poison Control or your veterinarian',
     );
   }
