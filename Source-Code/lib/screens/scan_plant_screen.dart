@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../services/image_upload_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
@@ -22,10 +23,13 @@ class ScanPlantScreen extends StatefulWidget {
 
 class _ScanPlantScreenState extends State<ScanPlantScreen> {
   CameraController? _controller;
+  final ImageUploadService _uploadService = ImageUploadService();
   XFile? _capturedImage;
+  int? _capturedFileSizeBytes;
   _CameraState _state = _CameraState.initializing;
   String? _statusMessage;
   bool _isCapturing = false;
+  bool _isUploading = false;
 
   @override
   void initState() {
@@ -127,6 +131,7 @@ class _ScanPlantScreenState extends State<ScanPlantScreen> {
   void _retakePhoto() {
     setState(() {
       _capturedImage = null;
+      _capturedFileSizeBytes = null;
       _state = _controller != null && _controller!.value.isInitialized
           ? _CameraState.ready
           : _CameraState.initializing;
@@ -134,6 +139,29 @@ class _ScanPlantScreenState extends State<ScanPlantScreen> {
     if (_state == _CameraState.initializing) {
       _initCamera();
     }
+  }
+
+  Future<void> _uploadFromStorage() async {
+    if (_isUploading) return;
+    setState(() => _isUploading = true);
+
+    final result = await _uploadService.pickFromGallery();
+    if (!mounted) return;
+    setState(() => _isUploading = false);
+
+    if (result.wasCancelled) return;
+    if (!result.isSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.errorMessage ?? 'Invalid image selected.')),
+      );
+      return;
+    }
+
+    setState(() {
+      _capturedImage = result.image;
+      _capturedFileSizeBytes = result.fileSizeBytes;
+      _state = _CameraState.captured;
+    });
   }
 
   @override
@@ -147,6 +175,23 @@ class _ScanPlantScreenState extends State<ScanPlantScreen> {
             _buildPreviewArea(context),
             const SizedBox(height: AppTokens.spaceLg),
             _buildControls(),
+            if (_capturedFileSizeBytes != null && _state == _CameraState.captured) ...[
+              const SizedBox(height: AppTokens.spaceXs),
+              Text(
+                'Selected file size: ${(_capturedFileSizeBytes! / 1024).toStringAsFixed(1)} KB',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ],
+            const SizedBox(height: AppTokens.spaceSm),
+            AppSecondaryButton(
+              label: _isUploading ? 'Opening Gallery...' : 'Upload from Device Storage',
+              icon: Icons.photo_library_outlined,
+              expand: true,
+              onPressed: _isUploading ? null : _uploadFromStorage,
+            ),
             if (widget.onOpenSearch != null) ...[
               const SizedBox(height: AppTokens.spaceSm),
               AppSecondaryButton(
