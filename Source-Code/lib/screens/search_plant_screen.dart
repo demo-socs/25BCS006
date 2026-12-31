@@ -25,11 +25,43 @@ class SearchPlantScreen extends StatefulWidget {
 class _SearchPlantScreenState extends State<SearchPlantScreen> {
   final TextEditingController _controller = TextEditingController();
   String _query = '';
+  bool _isLoading = false;
+  String? _errorMessage;
+  List<Plant> _results = plantDatabase;
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _runSearch(String query) async {
+    setState(() {
+      _query = query;
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      if (!mounted) return;
+      final matches = searchPlants(query);
+      setState(() {
+        _results = matches;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Could not search plants right now. Please try again.';
+      });
+    }
+  }
+
+  void _clearSearch() {
+    _controller.clear();
+    _runSearch('');
   }
 
   SafetyLevel _mapLevel(ToxicityLevel level) => switch (level) {
@@ -41,8 +73,6 @@ class _SearchPlantScreenState extends State<SearchPlantScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final results = searchPlants(_query);
-
     return Scaffold(
       appBar: AppBar(title: Text('Search Plants (${widget.selectedPet.label})')),
       body: SafeArea(
@@ -58,7 +88,7 @@ class _SearchPlantScreenState extends State<SearchPlantScreen> {
               const SizedBox(height: AppTokens.spaceSm),
               TextField(
                 controller: _controller,
-                onChanged: (value) => setState(() => _query = value),
+                onChanged: _runSearch,
                 decoration: InputDecoration(
                   hintText: 'Search by common or scientific name...',
                   prefixIcon: const Icon(Icons.search_rounded),
@@ -66,68 +96,138 @@ class _SearchPlantScreenState extends State<SearchPlantScreen> {
                       ? null
                       : IconButton(
                           icon: const Icon(Icons.clear_rounded),
-                          onPressed: () {
-                            _controller.clear();
-                            setState(() => _query = '');
-                          },
+                          onPressed: _clearSearch,
                         ),
                 ),
               ),
               const SizedBox(height: AppTokens.spaceMd),
-              Expanded(
-                child: results.isEmpty
-                    ? EmptyState(
-                        icon: Icons.search_off_rounded,
-                        title: 'No matching plants',
-                        message: 'Try another plant name or scientific name.',
-                        actionLabel: 'Clear search',
-                        onAction: () {
-                          _controller.clear();
-                          setState(() => _query = '');
-                        },
-                      )
-                    : ListView.separated(
-                        itemCount: results.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: AppTokens.spaceSm),
-                        itemBuilder: (context, index) {
-                          final plant = results[index];
-                          final profile = plant.toxicityFor(widget.selectedPet);
-                          return AppCard(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(plant.commonName, style: Theme.of(context).textTheme.titleMedium),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        plant.scientificName,
-                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                              fontStyle: FontStyle.italic,
-                                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(profile.summary, style: Theme.of(context).textTheme.bodyMedium),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: AppTokens.spaceSm),
-                                StatusBadge(
-                                  level: _mapLevel(profile.level),
-                                  label: profile.level.label,
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-              ),
+              Expanded(child: _buildBody(context)),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_isLoading) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: AppTokens.spaceSm),
+            Text('Searching plants...'),
+          ],
+        ),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return EmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'Something went wrong',
+        message: _errorMessage!,
+        actionLabel: 'Retry',
+        onAction: () => _runSearch(_query),
+      );
+    }
+
+    if (_results.isEmpty) {
+      return EmptyState(
+        icon: Icons.search_off_rounded,
+        title: 'No matching plants',
+        message: 'Try another plant name, scientific name, or alias.',
+        actionLabel: 'Clear search',
+        onAction: _clearSearch,
+      );
+    }
+
+    return ListView.separated(
+      itemCount: _results.length,
+      separatorBuilder: (_, _) => const SizedBox(height: AppTokens.spaceSm),
+      itemBuilder: (context, index) {
+        final plant = _results[index];
+        final profile = plant.toxicityFor(widget.selectedPet);
+        return AppCard(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _PlantThumbnail(imageUrl: plant.imageUrl, level: profile.level),
+              const SizedBox(width: AppTokens.spaceMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(plant.commonName, style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      plant.scientificName,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontStyle: FontStyle.italic,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(profile.summary, style: Theme.of(context).textTheme.bodyMedium),
+                    const SizedBox(height: 8),
+                    StatusBadge(
+                      level: _mapLevel(profile.level),
+                      label: '${widget.selectedPet.label}: ${profile.level.label}',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PlantThumbnail extends StatelessWidget {
+  const _PlantThumbnail({required this.imageUrl, required this.level});
+
+  final String? imageUrl;
+  final ToxicityLevel level;
+
+  Color _accentFor(ToxicityLevel level) => switch (level) {
+        ToxicityLevel.safe => AppColors.safe,
+        ToxicityLevel.caution => AppColors.caution,
+        ToxicityLevel.toxic => AppColors.toxic,
+        ToxicityLevel.deadly => AppColors.toxic,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = _accentFor(level);
+    final placeholder = Container(
+      width: 60,
+      height: 60,
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+      ),
+      child: Icon(Icons.local_florist_rounded, color: accent, size: 28),
+    );
+
+    if (imageUrl == null || imageUrl!.trim().isEmpty) {
+      return placeholder;
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+      child: Image.network(
+        imageUrl!,
+        width: 60,
+        height: 60,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return placeholder;
+        },
       ),
     );
   }
