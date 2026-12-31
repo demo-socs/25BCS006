@@ -208,29 +208,110 @@ class _ScanPlantScreenState extends State<ScanPlantScreen> {
               const SizedBox(height: AppTokens.spaceMd),
               AppCard(
                 backgroundColor: AppColors.toxicBg,
-                child: Text(
-                  _identificationError!,
-                  style: const TextStyle(color: AppColors.toxic),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.error_outline_rounded, color: AppColors.toxic, size: 20),
+                        SizedBox(width: 8),
+                        Text(
+                          'Scan Failed',
+                          style: TextStyle(color: AppColors.toxic, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppTokens.spaceXs),
+                    Text(
+                      _identificationError!,
+                      style: const TextStyle(color: AppColors.toxic),
+                    ),
+                    const SizedBox(height: AppTokens.spaceSm),
+                    AppSecondaryButton(
+                      label: 'Retry Identification',
+                      icon: Icons.refresh_rounded,
+                      onPressed: _isIdentifying ? null : _identifyCapturedPlant,
+                    ),
+                  ],
                 ),
               ),
             ],
             if (_matches != null && _matches!.isNotEmpty) ...[
               const SizedBox(height: AppTokens.spaceMd),
+              if (_matches!.first.score < 0.40) ...[
+                AppCard(
+                  backgroundColor: AppColors.cautionBg,
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: AppColors.caution, size: 22),
+                      SizedBox(width: AppTokens.spaceSm),
+                      Expanded(
+                        child: Text(
+                          'Uncertain match (below 40% confidence). Try retaking the photo in better light and do not assume the plant is pet-safe.',
+                          style: TextStyle(color: AppColors.caution, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppTokens.spaceSm),
+              ],
               AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Identification Results', style: TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: AppTokens.spaceSm),
-                    ..._matches!.map(
-                      (m) => Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(
-                          '• ${m.commonNames.isNotEmpty ? m.commonNames.first : m.scientificName} '
-                          '(${m.scientificName}) — ${(m.score * 100).toStringAsFixed(1)}%',
-                        ),
-                      ),
+                    const Text(
+                      'Identification Results',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                     ),
+                    const SizedBox(height: AppTokens.spaceSm),
+                    ..._matches!.map((match) {
+                      final percent = (match.score * 100).clamp(0, 100);
+                      final displayName = match.commonNames.isNotEmpty
+                          ? match.commonNames.first
+                          : match.scientificName;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    displayName,
+                                    style: const TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                Text(
+                                  '${percent.toStringAsFixed(1)}%',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: percent >= 40 ? AppColors.safe : AppColors.caution,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              match.scientificName,
+                              style: TextStyle(
+                                fontStyle: FontStyle.italic,
+                                fontSize: 13,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            LinearProgressIndicator(
+                              value: match.score.clamp(0.0, 1.0),
+                              minHeight: 6,
+                              borderRadius: BorderRadius.circular(999),
+                              color: percent >= 40 ? AppColors.safe : AppColors.caution,
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
                   ],
                 ),
               ),
