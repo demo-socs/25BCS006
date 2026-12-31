@@ -7,6 +7,7 @@ import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/pet_selector.dart';
 import '../widgets/status_badge.dart';
+import 'plant_detail_screen.dart';
 
 class SearchPlantScreen extends StatefulWidget {
   const SearchPlantScreen({
@@ -150,6 +151,16 @@ class _SearchPlantScreenState extends State<SearchPlantScreen> {
         final plant = _results[index];
         final profile = plant.toxicityFor(widget.selectedPet);
         return AppCard(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PlantDetailScreen(
+                  plant: plant,
+                  selectedPet: widget.selectedPet,
+                ),
+              ),
+            );
+          },
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
