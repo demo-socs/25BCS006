@@ -1,4 +1,4 @@
-import '../models/pet_model.dart';
+import '../../models/pet_model.dart';
 
 /// Explicit toxicity status where [unknown] is NEVER treated as safe.
 enum ToxicityStatus {
