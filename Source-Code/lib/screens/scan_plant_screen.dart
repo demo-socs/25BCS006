@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../services/image_upload_service.dart';
+import '../services/plant_identification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
@@ -24,12 +25,16 @@ class ScanPlantScreen extends StatefulWidget {
 class _ScanPlantScreenState extends State<ScanPlantScreen> {
   CameraController? _controller;
   final ImageUploadService _uploadService = ImageUploadService();
+  final PlantIdentificationService _idService = PlantIdentificationService();
   XFile? _capturedImage;
   int? _capturedFileSizeBytes;
   _CameraState _state = _CameraState.initializing;
   String? _statusMessage;
   bool _isCapturing = false;
   bool _isUploading = false;
+  bool _isIdentifying = false;
+  List<PlantMatch>? _matches;
+  String? _identificationError;
 
   @override
   void initState() {
@@ -132,6 +137,8 @@ class _ScanPlantScreenState extends State<ScanPlantScreen> {
     setState(() {
       _capturedImage = null;
       _capturedFileSizeBytes = null;
+      _matches = null;
+      _identificationError = null;
       _state = _controller != null && _controller!.value.isInitialized
           ? _CameraState.ready
           : _CameraState.initializing;
@@ -139,6 +146,28 @@ class _ScanPlantScreenState extends State<ScanPlantScreen> {
     if (_state == _CameraState.initializing) {
       _initCamera();
     }
+  }
+
+  Future<void> _identifyCapturedPlant() async {
+    final image = _capturedImage;
+    if (image == null || _isIdentifying) return;
+
+    setState(() {
+      _isIdentifying = true;
+      _matches = null;
+      _identificationError = null;
+    });
+
+    final result = await _idService.identify(image);
+    if (!mounted) return;
+    setState(() {
+      _isIdentifying = false;
+      if (result.isSuccess) {
+        _matches = result.matches;
+      } else {
+        _identificationError = result.errorMessage ?? 'Identification failed.';
+      }
+    });
   }
 
   Future<void> _uploadFromStorage() async {
@@ -175,6 +204,37 @@ class _ScanPlantScreenState extends State<ScanPlantScreen> {
             _buildPreviewArea(context),
             const SizedBox(height: AppTokens.spaceLg),
             _buildControls(),
+            if (_identificationError != null) ...[
+              const SizedBox(height: AppTokens.spaceMd),
+              AppCard(
+                backgroundColor: AppColors.toxicBg,
+                child: Text(
+                  _identificationError!,
+                  style: const TextStyle(color: AppColors.toxic),
+                ),
+              ),
+            ],
+            if (_matches != null && _matches!.isNotEmpty) ...[
+              const SizedBox(height: AppTokens.spaceMd),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Identification Results', style: TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: AppTokens.spaceSm),
+                    ..._matches!.map(
+                      (m) => Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          '• ${m.commonNames.isNotEmpty ? m.commonNames.first : m.scientificName} '
+                          '(${m.scientificName}) — ${(m.score * 100).toStringAsFixed(1)}%',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (_capturedFileSizeBytes != null && _state == _CameraState.captured) ...[
               const SizedBox(height: AppTokens.spaceXs),
               Text(
@@ -296,14 +356,11 @@ class _ScanPlantScreenState extends State<ScanPlantScreen> {
       _CameraState.captured => Column(
           children: [
             AppPrimaryButton(
-              label: 'Use Photo',
-              icon: Icons.check_rounded,
+              label: 'Identify Plant',
+              icon: Icons.biotech_rounded,
+              isLoading: _isIdentifying,
               expand: true,
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Photo captured and ready for plant identification.')),
-                );
-              },
+              onPressed: _isIdentifying ? null : _identifyCapturedPlant,
             ),
             const SizedBox(height: AppTokens.spaceSm),
             AppSecondaryButton(
