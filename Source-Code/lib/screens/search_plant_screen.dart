@@ -1,31 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/plant_database.dart';
+import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/pet_selector.dart';
 import '../widgets/status_badge.dart';
 
-class _PlantEntry {
-  const _PlantEntry(this.name, this.scientificName, this.level, this.note);
-
-  final String name;
-  final String scientificName;
-  final SafetyLevel level;
-  final String note;
-}
-
-const _samplePlants = <_PlantEntry>[
-  _PlantEntry('Spider Plant', 'Chlorophytum comosum', SafetyLevel.safe, 'Non-toxic to both cats and dogs.'),
-  _PlantEntry('Areca Palm', 'Dypsis lutescens', SafetyLevel.safe, 'Pet-friendly indoor palm.'),
-  _PlantEntry('Boston Fern', 'Nephrolepis exaltata', SafetyLevel.safe, 'Safe foliage for curious pets.'),
-  _PlantEntry('Aloe Vera', 'Aloe barbadensis', SafetyLevel.caution, 'Can cause mild stomach upset if chewed.'),
-  _PlantEntry('Pothos', 'Epipremnum aureum', SafetyLevel.toxic, 'Causes oral irritation and vomiting.'),
-  _PlantEntry('Peace Lily', 'Spathiphyllum', SafetyLevel.toxic, 'Irritating to mouth and throat in pets.'),
-  _PlantEntry('Easter Lily', 'Lilium longiflorum', SafetyLevel.toxic, 'Highly toxic to cats; seek vet care immediately.'),
-];
-
 class SearchPlantScreen extends StatefulWidget {
-  const SearchPlantScreen({super.key});
+  const SearchPlantScreen({
+    super.key,
+    required this.selectedPet,
+    required this.onSelectPet,
+  });
+
+  final PetType selectedPet;
+  final ValueChanged<PetType> onSelectPet;
 
   @override
   State<SearchPlantScreen> createState() => _SearchPlantScreenState();
@@ -41,22 +32,30 @@ class _SearchPlantScreenState extends State<SearchPlantScreen> {
     super.dispose();
   }
 
+  SafetyLevel _mapLevel(ToxicityLevel level) => switch (level) {
+        ToxicityLevel.safe => SafetyLevel.safe,
+        ToxicityLevel.caution => SafetyLevel.caution,
+        ToxicityLevel.toxic => SafetyLevel.toxic,
+        ToxicityLevel.deadly => SafetyLevel.toxic,
+      };
+
   @override
   Widget build(BuildContext context) {
-    final normalized = _query.trim().toLowerCase();
-    final results = _samplePlants.where((plant) {
-      if (normalized.isEmpty) return true;
-      return plant.name.toLowerCase().contains(normalized) ||
-          plant.scientificName.toLowerCase().contains(normalized);
-    }).toList();
+    final results = searchPlants(_query);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Search Plant')),
+      appBar: AppBar(title: Text('Search Plants (${widget.selectedPet.label})')),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppTokens.spaceMd),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              PetSelector(
+                selectedPet: widget.selectedPet,
+                onChanged: widget.onSelectPet,
+              ),
+              const SizedBox(height: AppTokens.spaceSm),
               TextField(
                 controller: _controller,
                 onChanged: (value) => setState(() => _query = value),
@@ -92,6 +91,7 @@ class _SearchPlantScreenState extends State<SearchPlantScreen> {
                         separatorBuilder: (_, _) => const SizedBox(height: AppTokens.spaceSm),
                         itemBuilder: (context, index) {
                           final plant = results[index];
+                          final profile = plant.toxicityFor(widget.selectedPet);
                           return AppCard(
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,7 +100,7 @@ class _SearchPlantScreenState extends State<SearchPlantScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(plant.name, style: Theme.of(context).textTheme.titleMedium),
+                                      Text(plant.commonName, style: Theme.of(context).textTheme.titleMedium),
                                       const SizedBox(height: 2),
                                       Text(
                                         plant.scientificName,
@@ -110,12 +110,15 @@ class _SearchPlantScreenState extends State<SearchPlantScreen> {
                                             ),
                                       ),
                                       const SizedBox(height: 6),
-                                      Text(plant.note, style: Theme.of(context).textTheme.bodyMedium),
+                                      Text(profile.summary, style: Theme.of(context).textTheme.bodyMedium),
                                     ],
                                   ),
                                 ),
                                 const SizedBox(width: AppTokens.spaceSm),
-                                StatusBadge(level: plant.level),
+                                StatusBadge(
+                                  level: _mapLevel(profile.level),
+                                  label: profile.level.label,
+                                ),
                               ],
                             ),
                           );

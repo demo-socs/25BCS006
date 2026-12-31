@@ -1,18 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/pet_model.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
+import '../widgets/pet_selector.dart';
 import '../widgets/section_header.dart';
 import '../widgets/status_badge.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
     super.key,
+    required this.selectedPet,
+    required this.onSelectPet,
     required this.onScanPlant,
     required this.onSearchPlant,
     required this.onEmergency,
   });
 
+  final PetType selectedPet;
+  final ValueChanged<PetType> onSelectPet;
   final VoidCallback onScanPlant;
   final VoidCallback onSearchPlant;
   final VoidCallback onEmergency;
@@ -100,6 +106,18 @@ class DashboardScreen extends StatelessWidget {
                           style: TextStyle(color: Colors.white70, fontSize: 14),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: AppTokens.spaceLg),
+                  const SectionHeader(
+                    title: 'Checking for',
+                    subtitle: 'Saved preference used across the app',
+                  ),
+                  const SizedBox(height: AppTokens.spaceSm),
+                  AppCard(
+                    child: PetSelector(
+                      selectedPet: selectedPet,
+                      onChanged: onSelectPet,
                     ),
                   ),
                   const SizedBox(height: AppTokens.spaceLg),
