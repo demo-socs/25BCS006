@@ -1,69 +1,161 @@
+import 'dart:io';
+
+import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 
-class ScanPlantScreen extends StatelessWidget {
+enum _CameraState { initializing, permissionDenied, permanentlyDenied, unavailable, ready, captured }
+
+class ScanPlantScreen extends StatefulWidget {
   const ScanPlantScreen({super.key, this.onOpenSearch});
 
   final VoidCallback? onOpenSearch;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+  State<ScanPlantScreen> createState() => _ScanPlantScreenState();
+}
 
+class _ScanPlantScreenState extends State<ScanPlantScreen> {
+  CameraController? _controller;
+  XFile? _capturedImage;
+  _CameraState _state = _CameraState.initializing;
+  String? _statusMessage;
+  bool _isCapturing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initCamera();
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initCamera() async {
+    setState(() {
+      _state = _CameraState.initializing;
+      _statusMessage = null;
+    });
+
+    if (!kIsWeb) {
+      final permission = await Permission.camera.request();
+      if (!mounted) return;
+      if (permission.isPermanentlyDenied) {
+        setState(() {
+          _state = _CameraState.permanentlyDenied;
+          _statusMessage = 'Camera permission is permanently denied. Enable it in app settings to scan plants.';
+        });
+        return;
+      }
+      if (!permission.isGranted) {
+        setState(() {
+          _state = _CameraState.permissionDenied;
+          _statusMessage = 'Camera permission is required to preview and capture plant photos.';
+        });
+        return;
+      }
+    }
+
+    try {
+      final cameras = await availableCameras();
+      if (!mounted) return;
+      if (cameras.isEmpty) {
+        setState(() {
+          _state = _CameraState.unavailable;
+          _statusMessage = 'No camera was found on this device.';
+        });
+        return;
+      }
+
+      final backCamera = cameras.firstWhere(
+        (camera) => camera.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+
+      final previous = _controller;
+      final controller = CameraController(backCamera, ResolutionPreset.medium, enableAudio: false);
+      _controller = controller;
+      await previous?.dispose();
+      await controller.initialize();
+      if (!mounted) return;
+
+      setState(() {
+        _capturedImage = null;
+        _state = _CameraState.ready;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _state = _CameraState.unavailable;
+        _statusMessage = 'Could not start the camera. You can search by plant name instead.';
+      });
+    }
+  }
+
+  Future<void> _capturePhoto() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized || _isCapturing) return;
+
+    setState(() => _isCapturing = true);
+    try {
+      final photo = await controller.takePicture();
+      if (!mounted) return;
+      setState(() {
+        _capturedImage = photo;
+        _state = _CameraState.captured;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to capture photo. Please try again.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isCapturing = false);
+      }
+    }
+  }
+
+  void _retakePhoto() {
+    setState(() {
+      _capturedImage = null;
+      _state = _controller != null && _controller!.value.isInitialized
+          ? _CameraState.ready
+          : _CameraState.initializing;
+    });
+    if (_state == _CameraState.initializing) {
+      _initCamera();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Scan Plant')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppTokens.spaceMd),
           children: [
-            Container(
-              height: 260,
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(AppTokens.radiusXl),
-                border: Border.all(
-                  color: colors.primary.withValues(alpha: 0.35),
-                  width: 2,
-                ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.center_focus_strong_rounded, size: 64, color: colors.primary),
-                  const SizedBox(height: AppTokens.spaceMd),
-                  Text('Align a leaf or flower inside the frame', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppTokens.spaceXs),
-                  Text(
-                    'Camera preview will appear here on a supported device.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
+            _buildPreviewArea(context),
             const SizedBox(height: AppTokens.spaceLg),
-            AppPrimaryButton(
-              label: 'Capture & Check Safety',
-              icon: Icons.camera_alt_rounded,
-              expand: true,
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Plant scanner camera integration coming soon.')),
-                );
-              },
-            ),
-            const SizedBox(height: AppTokens.spaceSm),
-            if (onOpenSearch != null)
+            _buildControls(),
+            if (widget.onOpenSearch != null) ...[
+              const SizedBox(height: AppTokens.spaceSm),
               AppSecondaryButton(
                 label: 'Search Plant by Name Instead',
                 icon: Icons.search_rounded,
                 expand: true,
-                onPressed: onOpenSearch,
+                onPressed: widget.onOpenSearch,
               ),
+            ],
             const SizedBox(height: AppTokens.spaceLg),
             const AppCard(
               child: Column(
@@ -83,5 +175,124 @@ class ScanPlantScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildPreviewArea(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final boxDecoration = BoxDecoration(
+      color: colors.primary.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(AppTokens.radiusXl),
+      border: Border.all(color: colors.primary.withValues(alpha: 0.35), width: 2),
+    );
+
+    if (_state == _CameraState.captured && _capturedImage != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppTokens.radiusXl),
+        child: SizedBox(
+          height: 300,
+          width: double.infinity,
+          child: kIsWeb
+              ? Image.network(_capturedImage!.path, fit: BoxFit.cover)
+              : Image.file(File(_capturedImage!.path), fit: BoxFit.cover),
+        ),
+      );
+    }
+
+    if (_state == _CameraState.ready && _controller != null && _controller!.value.isInitialized) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppTokens.radiusXl),
+        child: SizedBox(
+          height: 300,
+          width: double.infinity,
+          child: CameraPreview(_controller!),
+        ),
+      );
+    }
+
+    return Container(
+      height: 300,
+      padding: const EdgeInsets.all(AppTokens.spaceLg),
+      decoration: boxDecoration,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (_state == _CameraState.initializing)
+            const CircularProgressIndicator()
+          else
+            Icon(
+              _state == _CameraState.unavailable
+                  ? Icons.videocam_off_outlined
+                  : Icons.no_photography_outlined,
+              size: 56,
+              color: colors.primary,
+            ),
+          const SizedBox(height: AppTokens.spaceMd),
+          Text(
+            _state == _CameraState.initializing
+                ? 'Starting camera...'
+                : _statusMessage ?? 'Camera unavailable',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildControls() {
+    return switch (_state) {
+      _CameraState.ready => AppPrimaryButton(
+          label: 'Capture Plant Photo',
+          icon: Icons.camera_alt_rounded,
+          isLoading: _isCapturing,
+          expand: true,
+          onPressed: _capturePhoto,
+        ),
+      _CameraState.captured => Column(
+          children: [
+            AppPrimaryButton(
+              label: 'Use Photo',
+              icon: Icons.check_rounded,
+              expand: true,
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Photo captured and ready for plant identification.')),
+                );
+              },
+            ),
+            const SizedBox(height: AppTokens.spaceSm),
+            AppSecondaryButton(
+              label: 'Retake Photo',
+              icon: Icons.refresh_rounded,
+              expand: true,
+              onPressed: _retakePhoto,
+            ),
+          ],
+        ),
+      _CameraState.permissionDenied => AppPrimaryButton(
+          label: 'Allow Camera Permission',
+          icon: Icons.lock_open_rounded,
+          expand: true,
+          onPressed: _initCamera,
+        ),
+      _CameraState.permanentlyDenied => AppPrimaryButton(
+          label: 'Open App Settings',
+          icon: Icons.settings_rounded,
+          expand: true,
+          onPressed: openAppSettings,
+        ),
+      _CameraState.unavailable => AppPrimaryButton(
+          label: 'Retry Camera',
+          icon: Icons.refresh_rounded,
+          expand: true,
+          onPressed: _initCamera,
+        ),
+      _CameraState.initializing => const AppPrimaryButton(
+          label: 'Initializing...',
+          isLoading: true,
+          expand: true,
+          onPressed: null,
+        ),
+    };
   }
 }
